@@ -1,0 +1,215 @@
+/* PeringkatPage.css — style umum ada di siswa-navy.css */
+
+.peringkat-body {
+  position: relative;
+  overflow-x: hidden;
+  background-color: #FAFAFA;
+}
+.peringkat-body::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: repeating-conic-gradient(
+    from 0deg at 50% 30%,
+    transparent 0deg 8deg,
+    rgba(0, 0, 0, 0.025) 8deg 16deg
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── Papan peringkat ─── */
+.peringkat-title {
+  margin: 0 0 2px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--gray-900);
+}
+.peringkat-sub {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--nv-muted);
+}
+.peringkat-body > * { position: relative; z-index: 1; }
+
+.peringkat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.peringkat-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 8px 18px 8px 14px;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  background: white;
+}
+.peringkat-row.rank-4 { background: #A9E2EC; }
+.peringkat-row.rank-5 { background: #CFE2F8; }
+.peringkat-row.me { box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); }
+
+.peringkat-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #C9CDD3;
+  color: #9AA0A8;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.peringkat-avatar svg { width: 34px; height: 34px; margin-bottom: -6px; fill: #9AA0A8; }
+
+.peringkat-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--gray-900);
+}
+
+.peringkat-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #4FDDA4;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ─── Pesan ─── */
+.peringkat-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+  padding: 14px 16px;
+  background: #BDEBF5;
+  border-radius: 12px;
+}
+.peringkat-info .peringkat-check { width: 22px; height: 22px; }
+.peringkat-info p {
+  margin: 0;
+  padding-left: 16px;
+  border-left: 1.5px solid rgba(11, 26, 79, 0.35);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+/* ─── Podium Layout ─── */
+.peringkat-podium-container {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  margin: 32px 0 24px;
+  padding: 0 4px;
+  height: 250px;
+}
+
+.podium-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 32%;
+}
+
+.podium-avatar {
+  background: #f0f0f0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  color: #9AA0A8;
+}
+
+.podium-item.rank-1 .podium-avatar { width: 64px; height: 64px; }
+.podium-item.rank-2 .podium-avatar,
+.podium-item.rank-3 .podium-avatar { width: 54px; height: 54px; }
+
+.podium-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--gray-900);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.podium-score {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #3D5A80;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.podium-block {
+  width: 100%;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 16px;
+  font-size: 32px;
+  font-weight: 800;
+  color: white;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  box-shadow: inset 0 2px 4px rgba(255,255,255,0.3);
+}
+
+.podium-item.rank-1 .podium-block {
+  height: 140px;
+  background: linear-gradient(180deg, #FFC107 0%, #FF9800 100%);
+}
+
+.podium-item.rank-2 .podium-block {
+  height: 100px;
+  background: linear-gradient(180deg, #90CAF9 0%, #42A5F5 100%);
+}
+
+.podium-item.rank-3 .podium-block {
+  height: 80px;
+  background: linear-gradient(180deg, #FFAB91 0%, #FF7043 100%);
+}
+
+.podium-item.me .podium-block {
+  box-shadow: inset 0 2px 4px rgba(255,255,255,0.3);
+}
+
+.peringkat-details {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.peringkat-details .peringkat-name {
+  margin: 0;
+  font-size: 14.5px;
+}
+.peringkat-score {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #3D5A80;
+}

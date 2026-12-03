@@ -1,0 +1,132 @@
+/* ScanBarcodePage.css — viewfinder kamera (style umum ada di siswa-navy.css) */
+
+/* Viewfinder card */
+.scan-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.03;
+  max-height: 360px;
+  background: linear-gradient(180deg, #F1F4F5 0%, #EEF2F3 100%);
+  border: 1px solid var(--nv-line);
+  border-radius: 28px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  overflow: hidden;
+  isolation: isolate;
+  transition: background 0.2s ease;
+}
+.scan-card.live { background: #0B1220; border-color: #0B1220; }
+
+/* Live camera feed */
+.scan-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  z-index: 0;
+}
+.scan-card.live .scan-video { opacity: 1; }
+
+.scan-flash-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--nv-line);
+  background: #fff;
+  color: var(--nv-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  transition: all 0.15s ease;
+  z-index: 3;
+}
+.scan-flash-btn:disabled { cursor: default; }
+.scan-card.live .scan-flash-btn:disabled { opacity: 0.6; }
+.scan-flash-btn.active {
+  background: var(--nv-navy);
+  border-color: var(--nv-navy);
+  color: #FACC15;
+}
+.scan-flash-btn:active { transform: scale(0.92); }
+
+.scan-frame {
+  position: relative;
+  width: 76%;
+  height: 60%;
+  z-index: 1;
+}
+
+.scan-corner {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--nv-navy);
+}
+.scan-corner.tl { top: 0; left: 0; border-right: none; border-bottom: none; border-radius: 8px 0 0 0; }
+.scan-corner.tr { top: 0; right: 0; border-left: none; border-bottom: none; border-radius: 0 8px 0 0; }
+.scan-corner.bl { bottom: 0; left: 0; border-right: none; border-top: none; border-radius: 0 0 0 8px; }
+.scan-corner.br { bottom: 0; right: 0; border-left: none; border-top: none; border-radius: 0 0 8px 0; }
+.scan-card.live .scan-corner { border-color: #fff; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.35)); }
+
+.scan-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-top: 12px;
+}
+.scan-center-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #E9EEF0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  color: var(--gray-700);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scan-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--nv-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+/* Scan line — static in the center, sweeps while scanning */
+.scan-line {
+  position: absolute;
+  left: 4%;
+  width: 92%;
+  top: 42%;
+  height: 2px;
+  background: var(--nv-navy);
+  border-radius: 2px;
+  box-shadow: 0 0 10px 3px rgba(16, 185, 129, 0.35), 0 0 22px 6px rgba(16, 185, 129, 0.15);
+  z-index: 2;
+}
+.scan-line.moving {
+  background: var(--green-400);
+  animation: scan-sweep 2s ease-in-out infinite;
+}
+@keyframes scan-sweep {
+  0%, 100% { top: 10%; }
+  50% { top: 88%; }
+}
