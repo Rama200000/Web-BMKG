@@ -21,6 +21,8 @@ import Sidebar from '../../components/Sidebar';
 import './HasilSkorPage.css';
 import { API_BASE_URL } from '../../utils/apiConfig';
 
+const ITEMS_PER_PAGE = 10;
+
 function HasilSkorPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -29,9 +31,11 @@ function HasilSkorPage() {
   const [hasilSkorData, setHasilSkorData] = useState([]);
   const [stats, setStats] = useState({ avgPreTest: 0, avgPostTest: 0, nGain: 0, totalPeserta: 0 });
   const [isLoading, setIsLoading] = useState(true);
+  const [filterModul, setFilterModul] = useState('Semua Modul / Kategori');
   const [filterSekolah, setFilterSekolah] = useState('Semua Sekolah');
   const [filterKelas, setFilterKelas] = useState('Semua Kelas');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const fetchSkor = async () => {
@@ -41,11 +45,13 @@ function HasilSkorPage() {
         if (result.success) {
             const formattedData = result.data.map((item, index) => ({
               no: index + 1,
+              id: item.id,
               student_id: item.student_id,
-              nama: item.siswa,
-              hp: item.hp,
-              sekolah: item.sekolah,
-              kelas: item.kelas,
+              nama: item.siswa || '-',
+              hp: item.hp || '-',
+              sekolah: item.sekolah || '-',
+              kelas: item.kelas || '-',
+              modul: item.modul || '-',
               preTest: parseFloat(item.pre_test_score) || 0,
               postTest: parseFloat(item.post_test_score) || 0,
               peningkatan: (() => {
@@ -131,11 +137,37 @@ function HasilSkorPage() {
   };
 
   const filteredTableData = hasilSkorData.filter(item => {
+    const matchModul = filterModul === 'Semua Modul / Kategori' || item.modul === filterModul;
     const matchSekolah = filterSekolah === 'Semua Sekolah' || item.sekolah === filterSekolah;
     const matchKelas = filterKelas === 'Semua Kelas' || item.kelas === filterKelas;
-    const matchSearch = item.nama.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchSekolah && matchKelas && matchSearch;
+    const matchSearch = (item.nama || '').toLowerCase().includes(searchQuery.toLowerCase());
+    return matchModul && matchSekolah && matchKelas && matchSearch;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredTableData.length / ITEMS_PER_PAGE));
+  const activePage = Math.min(currentPage, totalPages);
+  const paginatedTableData = filteredTableData.slice(
+    (activePage - 1) * ITEMS_PER_PAGE,
+    activePage * ITEMS_PER_PAGE
+  );
+  const startItem = filteredTableData.length > 0 ? (activePage - 1) * ITEMS_PER_PAGE + 1 : 0;
+  const endItem = Math.min(activePage * ITEMS_PER_PAGE, filteredTableData.length);
+
+  const getPageNumbers = () => {
+    const pages = [];
+    if (totalPages <= 5) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (activePage > 3) pages.push('...');
+      for (let i = Math.max(2, activePage - 1); i <= Math.min(totalPages - 1, activePage + 1); i++) {
+        pages.push(i);
+      }
+      if (activePage < totalPages - 2) pages.push('...');
+      pages.push(totalPages);
+    }
+    return pages;
+  };
 
   return (
     <div className={`hasil-skor-layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -231,18 +263,25 @@ function HasilSkorPage() {
             <div className="hs-filter-bar">
               <div className="hs-filters-left">
                 <div className="hs-select-wrap">
-                  <select style={{ appearance: 'auto', cursor: 'pointer', paddingRight: '25px' }}>
-                    <option>Semua Modul / Kategori</option>
+                  <select
+                    value={filterModul}
+                    onChange={e => { setFilterModul(e.target.value); setCurrentPage(1); }}
+                    style={{ appearance: 'auto', cursor: 'pointer', paddingRight: '25px' }}
+                  >
+                    <option value="Semua Modul / Kategori">Semua Modul / Kategori</option>
+                    {[...new Set(hasilSkorData.map(item => item.modul).filter(m => m && m !== '-'))].map((mod, idx) => (
+                      <option key={idx} value={mod}>{mod}</option>
+                    ))}
                   </select>
                 </div>
                 <div className="hs-select-wrap">
                   <select 
                     value={filterSekolah} 
-                    onChange={e => setFilterSekolah(e.target.value)}
+                    onChange={e => { setFilterSekolah(e.target.value); setCurrentPage(1); }}
                     style={{ appearance: 'auto', cursor: 'pointer', paddingRight: '25px' }}
                   >
                     <option value="Semua Sekolah">Semua Sekolah</option>
-                    {[...new Set(hasilSkorData.map(item => item.sekolah))].map((sek, idx) => (
+                    {[...new Set(hasilSkorData.map(item => item.sekolah).filter(Boolean))].map((sek, idx) => (
                       <option key={idx} value={sek}>{sek}</option>
                     ))}
                   </select>
@@ -250,11 +289,11 @@ function HasilSkorPage() {
                 <div className="hs-select-wrap">
                   <select 
                     value={filterKelas} 
-                    onChange={e => setFilterKelas(e.target.value)}
+                    onChange={e => { setFilterKelas(e.target.value); setCurrentPage(1); }}
                     style={{ appearance: 'auto', cursor: 'pointer', paddingRight: '25px' }}
                   >
                     <option value="Semua Kelas">Semua Kelas</option>
-                    {[...new Set(hasilSkorData.map(item => item.kelas))].map((kls, idx) => (
+                    {[...new Set(hasilSkorData.map(item => item.kelas).filter(Boolean))].map((kls, idx) => (
                       <option key={idx} value={kls}>{kls}</option>
                     ))}
                   </select>
@@ -267,7 +306,7 @@ function HasilSkorPage() {
                   type="text" 
                   placeholder="Cari nama siswa..." 
                   value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
+                  onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                 />
               </div>
             </div>
@@ -296,9 +335,9 @@ function HasilSkorPage() {
                     <tr>
                       <td colSpan="8" style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>Belum ada data skor yang terkumpul atau sesuai filter.</td>
                     </tr>
-                  ) : filteredTableData.map((item, idx) => (
-                    <tr key={item.no}>
-                      <td className="td-no">{idx + 1}</td>
+                  ) : paginatedTableData.map((item, idx) => (
+                    <tr key={item.id || item.no}>
+                      <td className="td-no">{startItem + idx}</td>
                       <td>
                         <div className="cell-nama-siswa">
                           <span className="nama-siswa-text">{item.nama}</span>
@@ -340,15 +379,40 @@ function HasilSkorPage() {
 
             {/* Pagination */}
             <div className="ds-table-footer">
-              <span className="ds-table-info">Menampilkan 1 - 7 dari 120 data siswa</span>
+              <span className="ds-table-info">
+                Menampilkan <strong>{startItem}</strong> - <strong>{endItem}</strong> dari <strong>{filteredTableData.length}</strong> data siswa
+              </span>
               <div className="ds-pagination">
-                <button className="page-btn"><ChevronLeft size={14} /></button>
-                <button className="page-btn active">1</button>
-                <button className="page-btn">2</button>
-                <button className="page-btn">3</button>
-                <span className="page-dots">...</span>
-                <button className="page-btn">20</button>
-                <button className="page-btn"><ChevronRight size={14} /></button>
+                <button
+                  type="button"
+                  className="page-btn"
+                  disabled={activePage === 1}
+                  onClick={() => setCurrentPage(Math.max(1, activePage - 1))}
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                {getPageNumbers().map((num, i) => (
+                  num === '...' ? (
+                    <span key={`dots-${i}`} className="page-dots">...</span>
+                  ) : (
+                    <button
+                      key={num}
+                      type="button"
+                      className={`page-btn ${activePage === num ? 'active' : ''}`}
+                      onClick={() => setCurrentPage(num)}
+                    >
+                      {num}
+                    </button>
+                  )
+                ))}
+                <button
+                  type="button"
+                  className="page-btn"
+                  disabled={activePage === totalPages}
+                  onClick={() => setCurrentPage(Math.min(totalPages, activePage + 1))}
+                >
+                  <ChevronRight size={14} />
+                </button>
               </div>
             </div>
 

@@ -386,6 +386,7 @@
   justify-content: center;
   min-width: 32px;
   height: 32px;
+  padding: 0 8px;
   border-radius: 8px;
   border: 1px solid #e2e8f0;
   background: white;
@@ -396,10 +397,21 @@
   transition: all 0.15s;
 }
 
+.page-btn:hover:not(:disabled):not(.active) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
 .page-btn.active {
   background: #2563eb;
   color: white;
   border-color: #2563eb;
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .page-dots {
