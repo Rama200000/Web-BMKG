@@ -6,30 +6,34 @@ export default function SiswaTabGuard({ children }) {
   const location = useLocation();
   const [showWarning, setShowWarning] = useState(false);
   const lastViolationTimeRef = useRef(0);
+  const pendingAckRef = useRef(false);
 
-  // Rute siswa yang dipantau (Home/Dashboard, Pretest, Modul, Posttest, Hasil, Peringkat)
-  const isGuardedRoute = [
-    '/siswa/dashboard',
-    '/siswa/pretest-info',
-    '/siswa/posttest-info',
-    '/siswa/ujian',
-    '/siswa/hasil-pretest',
-    '/siswa/pretest-selesai',
-    '/siswa/modul',
-    '/siswa/hasil-posttest',
-    '/siswa/posttest-selesai',
-    '/siswa/peringkat',
-    '/siswa/riwayat',
-  ].some((r) => location.pathname.startsWith(r));
+  // Hanya pantau saat siswa sedang mengerjakan soal Pretest atau Posttest (/siswa/ujian)
+  const isGuardedRoute = location.pathname.startsWith('/siswa/ujian');
+
+  // Reset status peringatan setiap kali keluar dari halaman pengerjaan ujian
+  useEffect(() => {
+    if (!isGuardedRoute) {
+      setShowWarning(false);
+      pendingAckRef.current = false;
+      sessionStorage.removeItem('siswa_warn_count');
+    }
+  }, [isGuardedRoute]);
+
+  // Matikan peringatan begitu ujian sudah disubmit (mis. saat dialog "Jawaban Terkirim" tampil)
+  useEffect(() => {
+    const handleClear = () => {
+      setShowWarning(false);
+      pendingAckRef.current = false;
+      sessionStorage.removeItem('siswa_warn_count');
+    };
+    window.addEventListener('anti-cheat-clear', handleClear);
+    return () => window.removeEventListener('anti-cheat-clear', handleClear);
+  }, []);
 
   const handleViolation = useCallback(() => {
     if (!isGuardedRoute) return;
-
-    // Cek apakah ada bypass sementara (misal: saat klik buka PDF modul pembelajaran)
-    const bypassUntil = parseInt(sessionStorage.getItem('siswa_bypass_guard') || '0', 10);
-    if (Date.now() < bypassUntil) {
-      return;
-    }
+    if (sessionStorage.getItem('ujian_submitted') === 'true') return;
 
     const now = Date.now();
     // Debounce 1.5 detik agar event ganda (blur + visibilitychange) dalam satu kali pindah tidak terhitung 2 kali
@@ -40,20 +44,16 @@ export default function SiswaTabGuard({ children }) {
 
     const currentCount = parseInt(sessionStorage.getItem('siswa_warn_count') || '0', 10) + 1;
     sessionStorage.setItem('siswa_warn_count', currentCount.toString());
-    console.warn(`[Anti-Cheat Siswa] Pelanggaran ke-${currentCount} pada: ${location.pathname}`);
+    console.warn(`[Anti-Cheat Ujian] Pelanggaran ke-${currentCount} pada: ${location.pathname}`);
 
     if (currentCount >= 2) {
-      // Pelanggaran ke-2: Jika sedang di halaman soal, simpan jawaban otomatis sebelum keluar
-      if (location.pathname.startsWith('/siswa/ujian')) {
-        window.dispatchEvent(new CustomEvent('anti-cheat-force-submit'));
-      } else {
-        // Pada halaman lain (home, modul, info): simpan sesi keluar dan logout ke scan barcode
-        localStorage.removeItem('userRole');
-        sessionStorage.removeItem('siswa_warn_count');
-        window.location.replace('/siklim/siswa/scan');
-      }
+      // Pelanggaran ke-2 saat ujian: simpan jawaban otomatis lalu keluarkan siswa
+      pendingAckRef.current = false;
+      setShowWarning(false);
+      window.dispatchEvent(new CustomEvent('anti-cheat-force-submit'));
     } else {
-      // Pelanggaran ke-1: Tampilkan modal peringatan
+      // Pelanggaran ke-1: Tampilkan modal peringatan 1x
+      pendingAckRef.current = true;
       setShowWarning(true);
     }
   }, [isGuardedRoute, location.pathname]);
@@ -64,12 +64,8 @@ export default function SiswaTabGuard({ children }) {
     const onVisibilityChange = () => {
       if (document.hidden) {
         handleViolation();
-      } else {
-        // Saat kembali ke tab: jika sudah kena 1 peringatan, pastikan modal tampil
-        const count = parseInt(sessionStorage.getItem('siswa_warn_count') || '0', 10);
-        if (count === 1) {
-          setShowWarning(true);
-        }
+      } else if (pendingAckRef.current) {
+        setShowWarning(true);
       }
     };
 
@@ -78,8 +74,7 @@ export default function SiswaTabGuard({ children }) {
     };
 
     const onFocus = () => {
-      const count = parseInt(sessionStorage.getItem('siswa_warn_count') || '0', 10);
-      if (count === 1) {
+      if (pendingAckRef.current) {
         setShowWarning(true);
       }
     };
@@ -95,12 +90,17 @@ export default function SiswaTabGuard({ children }) {
     };
   }, [isGuardedRoute, handleViolation]);
 
+  const handleAcknowledge = () => {
+    pendingAckRef.current = false;
+    setShowWarning(false);
+  };
+
   return (
     <>
       {children}
 
-      {/* Modal Peringatan 1x Global Siswa (Home, Pretest, Modul, Posttest) */}
-      {showWarning && (
+      {/* Modal Peringatan 1x khusus saat mengerjakan Pretest & Posttest */}
+      {isGuardedRoute && showWarning && (
         <div
           className="m-overlay"
           style={{
@@ -140,10 +140,10 @@ export default function SiswaTabGuard({ children }) {
               <ShieldAlert size={28} strokeWidth={2} />
             </div>
             <h3 id="guard-warn-title" style={{ color: '#DC2626', fontSize: '18px', fontWeight: 800, margin: '0 0 8px' }}>
-              Peringatan Si Iklim Muda!
+              Peringatan Ujian!
             </h3>
             <p id="guard-warn-desc" style={{ fontSize: '13px', lineHeight: 1.5, color: '#4B5563', margin: '0 0 10px' }}>
-              Sistem mendeteksi Anda <strong>berpindah atau keluar dari tab web Si Iklim Muda</strong>.
+              Sistem mendeteksi Anda <strong>berpindah atau keluar dari tab web Si Iklim Muda</strong> saat mengerjakan ujian.
             </p>
             <div
               style={{
@@ -160,15 +160,15 @@ export default function SiswaTabGuard({ children }) {
             >
               ⚠️ <strong>Peringatan (1/1):</strong>
               <br />
-              Harap <strong>tidak keluar dari tab web Si Iklim Muda</strong> selama kegiatan pembelajaran, membaca modul, maupun pengerjaan soal.
+              Harap <strong>tidak keluar dari tab web Si Iklim Muda</strong> selama pengerjaan soal Pretest maupun Posttest.
               <br />
-              Jika Anda keluar dari tab web sekali lagi, sesi Anda akan <strong>langsung dihentikan otomatis</strong> dan Anda harus scan barcode ulang untuk masuk kembali!
+              Jika Anda keluar dari tab web sekali lagi, jawaban Anda akan <strong>langsung dikirim otomatis</strong> dan Anda harus scan barcode ulang untuk masuk kembali!
             </div>
             <button
               type="button"
               className="nv-btn"
               autoFocus
-              onClick={() => setShowWarning(false)}
+              onClick={handleAcknowledge}
               style={{
                 background: '#DC2626',
                 color: '#ffffff',

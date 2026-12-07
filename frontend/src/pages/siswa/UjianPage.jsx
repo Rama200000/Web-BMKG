@@ -8,7 +8,11 @@ import './siswa-navy.css';
 import './UjianPage.css';
 import { API_BASE_URL } from '../../utils/apiConfig';
 
-const TIMER_SECONDS = UJIAN_DURASI_MENIT * 60;
+const getUjianDurationSeconds = () => {
+  const cached = sessionStorage.getItem('ujian_durasi_menit');
+  const menit = cached ? parseInt(cached, 10) : UJIAN_DURASI_MENIT;
+  return (menit > 0 ? menit : UJIAN_DURASI_MENIT) * 60;
+};
 
 function UjianPage() {
   const navigate = useNavigate();
@@ -16,11 +20,13 @@ function UjianPage() {
   const mode = searchParams.get('mode') || 'pretest';
 
   const [soalList, setSoalList] = useState([]);
+  const [isLoadingSoal, setIsLoadingSoal] = useState(true);
+  const [isFallbackSoal, setIsFallbackSoal] = useState(false);
   const [currentModulId, setCurrentModulId] = useState(1);
   const [currentQ, setCurrentQ] = useState(0);
   const [jawaban, setJawaban] = useState({}); // { [index]: choiceIndex }
   const [flagged, setFlagged] = useState({}); // { [index]: true }
-  const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS);
+  const [timeLeft, setTimeLeft] = useState(getUjianDurationSeconds);
   const [startTime] = useState(Date.now());
   const [currentTime, setCurrentTime] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -41,6 +47,8 @@ function UjianPage() {
       return;
     }
 
+    sessionStorage.removeItem('ujian_submitted');
+
     const updateTime = () => {
       const now = new Date();
       setCurrentTime(now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }));
@@ -48,15 +56,40 @@ function UjianPage() {
     updateTime();
     const t = setInterval(updateTime, 1000);
 
+    const shuffle = (array) => {
+      const newArr = [...array];
+      for (let i = newArr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+      }
+      return newArr;
+    };
+
+    const buildFallbackSoal = () => {
+      const keyLetters = ['A', 'B', 'C', 'D', 'E'];
+      const prepared = bankSoal.map((s) => {
+        const options = s.pilihan.map((text, idx) => ({
+          text,
+          isOriginalKey: idx === s.kunci,
+          originalLabel: keyLetters[idx]
+        }));
+        return { id: s.id, pertanyaan: s.pertanyaan, pilihanShuffled: shuffle(options) };
+      });
+      return shuffle(prepared);
+    };
+
     const fetchSoal = async () => {
+      setIsLoadingSoal(true);
       try {
-        // Langkah 1: ambil modul aktif dari database (bukan hardcode modul_id=1)
+        // Langkah 1: ambil modul aktif yang memiliki soal dari database
         let modulId = 1; // fallback
         try {
           const modulRes = await fetch(`${API_BASE_URL}/modules.php`);
           const modulData = await modulRes.json();
-          if (modulData.success && modulData.data && modulData.data.length > 0) {
-            const activeModul = modulData.data.find(m => m.is_active === 1) || modulData.data[0];
+          if (modulData.success && Array.isArray(modulData.data) && modulData.data.length > 0) {
+            const activeWithSoal = modulData.data.find(m => Number(m.is_active) === 1 && Number(m.jumlah_soal) > 0);
+            const anyWithSoal = modulData.data.find(m => Number(m.jumlah_soal) > 0);
+            const activeModul = activeWithSoal || anyWithSoal || modulData.data.find(m => Number(m.is_active) === 1) || modulData.data[0];
             modulId = activeModul.id;
           }
         } catch (modulErr) {
@@ -67,16 +100,7 @@ function UjianPage() {
         setCurrentModulId(modulId);
         const res = await fetch(`${API_BASE_URL}/questions.php?modul_id=${modulId}`);
         const data = await res.json();
-        if (data.success && data.data.length > 0) {
-          const shuffle = (array) => {
-            const newArr = [...array];
-            for (let i = newArr.length - 1; i > 0; i--) {
-              const j = Math.floor(Math.random() * (i + 1));
-              [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
-            }
-            return newArr;
-          };
-
+        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
           let preparedSoal = data.data.map(s => {
             const options = [];
             const keyLetters = ['A', 'B', 'C', 'D', 'E'];
@@ -88,12 +112,19 @@ function UjianPage() {
             return { id: s.id, pertanyaan: s.pertanyaan, pilihanShuffled: shuffle(options) };
           });
           preparedSoal = shuffle(preparedSoal);
+          setIsFallbackSoal(false);
           setSoalList(preparedSoal);
         } else {
-            console.error('Tidak ada soal di database');
+          console.warn('Database soal kosong, menggunakan bankSoal bawaan.');
+          setIsFallbackSoal(true);
+          setSoalList(buildFallbackSoal());
         }
       } catch (err) {
-        console.error('Error fetching soal:', err);
+        console.error('Error fetching soal, menggunakan bankSoal bawaan:', err);
+        setIsFallbackSoal(true);
+        setSoalList(buildFallbackSoal());
+      } finally {
+        setIsLoadingSoal(false);
       }
     };
     fetchSoal();
@@ -103,9 +134,20 @@ function UjianPage() {
 
   // Submit handler
   const doSubmit = useCallback((alasan = 'submit') => {
-    if (submitted || soalList.length === 0) return;
+    if (submitted) return;
+    if (soalList.length === 0) {
+      if (alasan === 'curang' || alasan === 'keluar') {
+        sessionStorage.removeItem('siswa_warn_count');
+        localStorage.removeItem('userRole');
+        window.location.replace('/siklim/siswa/scan');
+      }
+      return;
+    }
     setSubmitted(true);
     setShowGrid(false);
+    sessionStorage.setItem('ujian_submitted', 'true');
+    sessionStorage.removeItem('siswa_warn_count');
+    window.dispatchEvent(new CustomEvent('anti-cheat-clear'));
 
     const elapsed = Math.round((Date.now() - startTime) / 1000);
     let benar = 0;
@@ -162,7 +204,7 @@ function UjianPage() {
       }
     }
 
-    if (student.id) {
+    if (student.id && !isFallbackSoal) {
         fetch(`${API_BASE_URL}/skor.php`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -187,7 +229,7 @@ function UjianPage() {
     }
 
     setSelesai(alasan);
-  }, [jawaban, mode, submitted, startTime, soalList, currentModulId]);
+  }, [jawaban, mode, submitted, startTime, soalList, currentModulId, isFallbackSoal]);
 
   // Countdown timer
   useEffect(() => {
@@ -210,7 +252,7 @@ function UjianPage() {
   const isWarningTime = timeLeft < 3 * 60;
   const totalSoal = soalList.length;
   const soal = totalSoal > 0 ? soalList[currentQ] : null;
-  const label = ['A', 'B', 'C', 'D'];
+  const label = ['A', 'B', 'C', 'D', 'E'];
 
   // Count stats
   const answeredCount = Object.keys(jawaban).length;
@@ -261,14 +303,16 @@ function UjianPage() {
             </div>
           </div>
           <div className="ujian-header-sub">
-            <span className="ujian-question-info">Soal {currentQ + 1} dari {totalSoal}</span>
-            <button className="ujian-grid-toggle" onClick={() => setShowGrid(true)}>
+            <span className="ujian-question-info">
+              {isLoadingSoal ? 'Memuat soal...' : `Soal ${totalSoal > 0 ? currentQ + 1 : 0} dari ${totalSoal}`}
+            </span>
+            <button className="ujian-grid-toggle" onClick={() => setShowGrid(true)} disabled={totalSoal === 0}>
               <Grid3X3 size={16} />
               <span>Navigasi</span>
             </button>
           </div>
           <div className="ujian-progress-bar">
-            <div className="ujian-progress-fill" style={{ width: `${((currentQ + 1) / totalSoal) * 100}%` }}></div>
+            <div className="ujian-progress-fill" style={{ width: `${totalSoal > 0 ? ((currentQ + 1) / totalSoal) * 100 : 0}%` }}></div>
           </div>
         </div>
 
